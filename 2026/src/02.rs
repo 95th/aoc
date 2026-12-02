@@ -27,10 +27,10 @@ fn part_2(program: &str) -> i32 {
         *map.entry(p).or_default() += 1;
     }
 
-    let colors = "oygbvr";
+    let colors = "rvbgyo";
     let mut dist = 0;
     let mut gap = 0;
-    for c in colors.bytes().rev() {
+    for c in colors.bytes() {
         if let Some(&count) = map.get(&c) {
             dist += count * colors.len() as i32 - gap;
             gap = 1;
