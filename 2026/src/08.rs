@@ -37,7 +37,7 @@ fn part_2(input: &str) -> String {
             let x = 1.0 + 8.0 * (i - seed.len()) as f64;
             let n = (1.0 + x.sqrt()) / 2.0;
             let n = n.floor() as usize;
-            i = 2 * n + seed.len() + n * (n - 1) / 2 - i - 2;
+            i = 2 * (n - 1) + seed.len() + n * (n - 1) / 2 - i;
         }
         out.push(seed.as_bytes()[i] as char);
     }
