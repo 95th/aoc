@@ -1,7 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use itertools::Itertools;
 use regex::Regex;
+use z3::{
+    Solver,
+    ast::{Int, Real},
+};
 
 fn main() {
     let input = include_str!("../input/07.txt");
@@ -14,7 +17,6 @@ enum Location<'a> {
     Absolute(isize, isize),
     Relative(isize, isize, &'a str),
     Between(&'a str, &'a str),
-    Side { twice: &'a str, minus: &'a str },
 }
 
 fn part_1(input: &str) -> (isize, isize) {
@@ -69,41 +71,10 @@ fn part_1(input: &str) -> (isize, isize) {
                 map.insert(node, Location::Absolute(x, y));
                 (x, y)
             }
-            _ => unreachable!(),
         }
     }
 
     dfs(&mut map, "SHOVEL")
-}
-
-struct UnionFind<'a> {
-    map: HashMap<&'a str, &'a str>,
-}
-
-impl<'a> UnionFind<'a> {
-    fn new() -> Self {
-        Self {
-            map: HashMap::new(),
-        }
-    }
-
-    fn union(&mut self, a: &'a str, b: &'a str) {
-        let a = self.find(a);
-        let b = self.find(b);
-        self.map.insert(a, b);
-    }
-
-    fn find(&mut self, node: &'a str) -> &'a str {
-        if let Some(&next) = self.map.get(node)
-            && next != node
-        {
-            let root = self.find(next);
-            self.map.insert(node, root);
-            root
-        } else {
-            node
-        }
-    }
 }
 
 fn part_2(input: &str) -> (isize, isize) {
@@ -125,135 +96,53 @@ fn part_2(input: &str) -> (isize, isize) {
             let y = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
             let q = captures.get(4).unwrap().as_str();
             list.push((p, Location::Relative(x, y, q)));
-            list.push((q, Location::Relative(-x, -y, p)));
         } else if let Some(captures) = re_between.captures(line) {
             let p = captures.get(1).unwrap().as_str();
             let q = captures.get(2).unwrap().as_str();
             let r = captures.get(3).unwrap().as_str();
             list.push((p, Location::Between(q, r)));
-            list.push((p, Location::Between(r, q)));
-            list.push((r, Location::Side { twice: p, minus: q }));
-            list.push((q, Location::Side { twice: p, minus: r }));
         } else {
             unreachable!()
         }
     }
 
-    let mut table = UnionFind::new();
-    for ((p1, loc1), (p2, loc2)) in list.iter().copied().tuple_combinations() {
-        match (loc1, loc2) {
-            (Location::Relative(x1, y1, q1), Location::Relative(x2, y2, q2)) => {
-                if x1 == x2 && y1 == y2 {
-                    if p1 == p2 {
-                        table.union(q1, q2);
-                    } else if q1 == q2 {
-                        table.union(p1, p2);
-                    }
-                } else if x1 == -x2 && y1 == -y2 {
-                    if p1 == q2 {
-                        table.union(q1, p2);
-                    } else if q1 == p2 {
-                        table.union(p1, q2);
-                    }
-                }
-            }
-            (Location::Between(q1, r1), Location::Between(q2, r2)) => {
-                if q1 == q2 && r1 == r2 {
-                    table.union(p1, p2);
-                } else if p1 == p2 && r1 == r2 {
-                    table.union(q1, r2);
-                } else if p1 == p2 && q1 == q2 {
-                    table.union(r1, r2);
-                }
-            }
-            _ => {}
-        }
+    fn point(name: &str) -> (Real, Real) {
+        let x = Real::new_const(format!("{name}_x"));
+        let y = Real::new_const(format!("{name}_y"));
+        (x, y)
     }
 
-    let mut map = HashMap::<&str, Vec<Location>>::new();
+    fn real(n: isize) -> Real {
+        Real::from_int(&Int::from_i64(n as i64))
+    }
+
+    let solver = Solver::new();
     for (p, loc) in list {
-        let p = table.find(p);
-        let loc = match loc {
-            Location::Absolute(x, y) => Location::Absolute(x, y),
-            Location::Relative(dx, dy, q) => Location::Relative(dx, dy, table.find(q)),
-            Location::Between(q, r) => Location::Between(table.find(q), table.find(r)),
-            Location::Side { twice, minus } => Location::Side {
-                twice: table.find(twice),
-                minus: table.find(minus),
-            },
-        };
-        map.entry(p).or_default().push(loc);
-    }
-
-    struct Dfs<'a> {
-        map: HashMap<&'a str, Vec<Location<'a>>>,
-        seen: HashSet<&'a str>,
-        path: Vec<(&'a str, Location<'a>)>,
-    }
-
-    impl<'a> Dfs<'a> {
-        fn check_node(&mut self, node: &'a str) -> Option<(isize, isize)> {
-            if let Some(x) = self.map.get(node) {
-                if let [Location::Absolute(x, y)] = x[..] {
-                    return Some((x, y));
-                }
+        let (px, py) = point(p);
+        match loc {
+            Location::Absolute(x, y) => {
+                solver.assert(px.eq(real(x)));
+                solver.assert(py.eq(real(y)));
             }
-
-            if !self.seen.insert(node) {
-                return None;
+            Location::Relative(dx, dy, q) => {
+                let (qx, qy) = point(q);
+                solver.assert(px.eq(qx + real(dx)));
+                solver.assert(py.eq(qy + real(dy)));
             }
-            // println!("Path: {:?} | Checking", self.path);
-            if let Some(locations) = self.map.get(node).cloned() {
-                for location in locations {
-                    self.path.push((node, location));
-                    if let Some(x) = self.check_location(node, location) {
-                        println!("Path: {:?} | Found result = {x:?}", self.path);
-                        self.path.pop();
-                        return Some(x);
-                    }
-                    self.path.pop();
-                }
-            }
-            // println!("Path: {:?} | No solution", self.path);
-            None
-        }
-
-        fn check_location(&mut self, p: &'a str, location: Location<'a>) -> Option<(isize, isize)> {
-            match location {
-                Location::Absolute(x, y) => Some((x, y)),
-                Location::Relative(dx, dy, q) => {
-                    let (x, y) = self.check_node(q)?;
-                    let x = x + dx;
-                    let y = y + dy;
-                    self.map.insert(p, vec![Location::Absolute(x, y)]);
-                    Some((x, y))
-                }
-                Location::Between(q, r) => {
-                    let (x1, y1) = self.check_node(q)?;
-                    let (x2, y2) = self.check_node(r)?;
-                    let x = (x1 + x2) / 2;
-                    let y = (y1 + y2) / 2;
-                    self.map.insert(p, vec![Location::Absolute(x, y)]);
-                    Some((x, y))
-                }
-                Location::Side { twice, minus } => {
-                    let (x1, y1) = self.check_node(twice)?;
-                    let (x2, y2) = self.check_node(minus)?;
-                    let x = 2 * x1 - x2;
-                    let y = 2 * y1 - y2;
-                    self.map.insert(p, vec![Location::Absolute(x, y)]);
-                    Some((x, y))
-                }
+            Location::Between(q, r) => {
+                let (qx, qy) = point(q);
+                let (rx, ry) = point(r);
+                solver.assert((px * real(2)).eq(&(qx + rx)));
+                solver.assert((py * real(2)).eq(&(qy + ry)));
             }
         }
     }
 
-    let mut dfs = Dfs {
-        map,
-        seen: HashSet::new(),
-        path: Vec::new(),
-    };
-    dfs.check_node("X").unwrap()
+    let (x, y) = point("X");
+    let [x, y] = solver.solutions([x, y], true).next().unwrap();
+    let x = x.approx_f64() as isize;
+    let y = y.approx_f64() as isize;
+    (x, y)
 }
 
 #[test]

@@ -8,6 +8,7 @@ aoc_util = { path = "../util" }
 itertools = "0.13.0"
 microlp = "0.2.11"
 regex = "1.11.1"
+z3 = "0.25.0"
 
 [[bin]]
 name = "2026_01"
