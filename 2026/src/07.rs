@@ -82,30 +82,6 @@ fn part_2(input: &str) -> (isize, isize) {
     let re_from = Regex::new(r#"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)"#).unwrap();
     let re_between = Regex::new(r#"(\w+) is between (\w+) and (\w+)"#).unwrap();
 
-    let mut list = Vec::new();
-
-    for line in input.lines() {
-        if let Some(captures) = re_at.captures(line) {
-            let p = captures.get(1).unwrap().as_str();
-            let x = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
-            let y = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
-            list.push((p, Location::Absolute(x, y)));
-        } else if let Some(captures) = re_from.captures(line) {
-            let p = captures.get(1).unwrap().as_str();
-            let x = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
-            let y = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
-            let q = captures.get(4).unwrap().as_str();
-            list.push((p, Location::Relative(x, y, q)));
-        } else if let Some(captures) = re_between.captures(line) {
-            let p = captures.get(1).unwrap().as_str();
-            let q = captures.get(2).unwrap().as_str();
-            let r = captures.get(3).unwrap().as_str();
-            list.push((p, Location::Between(q, r)));
-        } else {
-            unreachable!()
-        }
-    }
-
     fn point(name: &str) -> (Real, Real) {
         let x = Real::new_const(format!("{name}_x"));
         let y = Real::new_const(format!("{name}_y"));
@@ -117,24 +93,34 @@ fn part_2(input: &str) -> (isize, isize) {
     }
 
     let solver = Solver::new();
-    for (p, loc) in list {
-        let (px, py) = point(p);
-        match loc {
-            Location::Absolute(x, y) => {
-                solver.assert(px.eq(real(x)));
-                solver.assert(py.eq(real(y)));
-            }
-            Location::Relative(dx, dy, q) => {
-                let (qx, qy) = point(q);
-                solver.assert(px.eq(qx + real(dx)));
-                solver.assert(py.eq(qy + real(dy)));
-            }
-            Location::Between(q, r) => {
-                let (qx, qy) = point(q);
-                let (rx, ry) = point(r);
-                solver.assert((px * real(2)).eq(&(qx + rx)));
-                solver.assert((py * real(2)).eq(&(qy + ry)));
-            }
+    for line in input.lines() {
+        if let Some(captures) = re_at.captures(line) {
+            let p = captures.get(1).unwrap().as_str();
+            let x = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
+            let y = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
+            let (px, py) = point(p);
+            solver.assert(px.eq(real(x)));
+            solver.assert(py.eq(real(y)));
+        } else if let Some(captures) = re_from.captures(line) {
+            let p = captures.get(1).unwrap().as_str();
+            let dx = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
+            let dy = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
+            let q = captures.get(4).unwrap().as_str();
+            let (px, py) = point(p);
+            let (qx, qy) = point(q);
+            solver.assert(px.eq(qx + real(dx)));
+            solver.assert(py.eq(qy + real(dy)));
+        } else if let Some(captures) = re_between.captures(line) {
+            let p = captures.get(1).unwrap().as_str();
+            let q = captures.get(2).unwrap().as_str();
+            let r = captures.get(3).unwrap().as_str();
+            let (px, py) = point(p);
+            let (qx, qy) = point(q);
+            let (rx, ry) = point(r);
+            solver.assert(px.eq(&(qx + rx) / real(2)));
+            solver.assert(py.eq(&(qy + ry) / real(2)));
+        } else {
+            unreachable!()
         }
     }
 
