@@ -77,7 +77,7 @@ fn part_1(input: &str) -> (isize, isize) {
     dfs(&mut map, "SHOVEL")
 }
 
-fn part_2(input: &str) -> (isize, isize) {
+fn part_2(input: &str) -> (i64, i64) {
     let re_at = Regex::new(r#"(\w+) is at (\d+),(\d+)"#).unwrap();
     let re_from = Regex::new(r#"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)"#).unwrap();
     let re_between = Regex::new(r#"(\w+) is between (\w+) and (\w+)"#).unwrap();
@@ -88,23 +88,23 @@ fn part_2(input: &str) -> (isize, isize) {
         (x, y)
     }
 
-    fn real(n: isize) -> Real {
-        Real::from_int(&Int::from_i64(n as i64))
+    fn real(n: i64) -> Real {
+        Real::from_int(&Int::from_i64(n))
     }
 
     let solver = Solver::new();
     for line in input.lines() {
         if let Some(captures) = re_at.captures(line) {
             let p = captures.get(1).unwrap().as_str();
-            let x = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
-            let y = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
+            let x = captures.get(2).unwrap().as_str().parse().unwrap();
+            let y = captures.get(3).unwrap().as_str().parse().unwrap();
             let (px, py) = point(p);
             solver.assert(px.eq(real(x)));
             solver.assert(py.eq(real(y)));
         } else if let Some(captures) = re_from.captures(line) {
             let p = captures.get(1).unwrap().as_str();
-            let dx = captures.get(2).unwrap().as_str().parse::<isize>().unwrap();
-            let dy = captures.get(3).unwrap().as_str().parse::<isize>().unwrap();
+            let dx = captures.get(2).unwrap().as_str().parse().unwrap();
+            let dy = captures.get(3).unwrap().as_str().parse().unwrap();
             let q = captures.get(4).unwrap().as_str();
             let (px, py) = point(p);
             let (qx, qy) = point(q);
@@ -126,8 +126,8 @@ fn part_2(input: &str) -> (isize, isize) {
 
     let (x, y) = point("X");
     let [x, y] = solver.solutions([x, y], true).next().unwrap();
-    let x = x.approx_f64() as isize;
-    let y = y.approx_f64() as isize;
+    let x = x.approx_f64() as i64;
+    let y = y.approx_f64() as i64;
     (x, y)
 }
 
