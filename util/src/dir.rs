@@ -1,4 +1,4 @@
-use crate::{Vec2, DOWN, LEFT, RIGHT, UP};
+use crate::{DOWN, LEFT, RIGHT, UP, Vec2};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Dir {

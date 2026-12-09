@@ -59,6 +59,23 @@ impl Grid<u8> {
     }
 }
 
+impl Grid<char> {
+    /// Create a new grid from a string of bytes.
+    pub fn from_chars(str: &str) -> Self {
+        let mut data = vec![];
+        let mut cols = 0;
+        for line in str.lines() {
+            data.extend(line.chars());
+            if cols == 0 {
+                cols = line.len();
+            }
+        }
+        assert!(cols > 0);
+        assert_eq!(data.len() % cols, 0);
+        Self { data, cols }
+    }
+}
+
 impl<T: FromStr> Grid<T> {
     pub fn parse(str: &str) -> Self {
         let mut data = vec![];
