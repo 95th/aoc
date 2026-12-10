@@ -67,19 +67,19 @@ fn process_region(region: &str) -> usize {
 
     let mut heap = BinaryHeap::new();
     heap.push(State {
-        g: 0,
-        f: remaining_cost(&cost_map, &robots),
+        cur_cost: 0,
+        est_cost: remaining_cost(&cost_map, &robots),
         state: robots.clone(),
-        path: Vec::new(),
+        instr: 0,
     });
     let targets: HashSet<_> = targets.into_iter().collect();
     let mut visited = HashMap::new();
     visited.insert(robots, 0);
     while let Some(s) = heap.pop() {
         if s.state.iter().all(|p| targets.contains(p)) {
-            return s.path.len();
+            return s.instr;
         }
-        if s.g > visited.get(&s.state).copied().unwrap_or(usize::MAX) {
+        if s.cur_cost > visited.get(&s.state).copied().unwrap_or(usize::MAX) {
             continue;
         }
         for dir in Dir::all() {
@@ -97,17 +97,16 @@ fn process_region(region: &str) -> usize {
                     next_state[i] = q;
                 }
             }
-            if s.g + 1 < visited.get(&next_state).copied().unwrap_or(usize::MAX) {
-                visited.insert(next_state.clone(), s.g + 1);
-                let mut path = s.path.clone();
-                path.push(dir);
+            if s.cur_cost + 1 < visited.get(&next_state).copied().unwrap_or(usize::MAX) {
+                visited.insert(next_state.clone(), s.cur_cost + 1);
                 heap.push(State {
-                    f: s.g
+                    est_cost: s
+                        .cur_cost
                         .saturating_add(1)
                         .saturating_add(remaining_cost(&cost_map, &next_state)),
-                    g: s.g.saturating_add(1),
+                    cur_cost: s.cur_cost.saturating_add(1),
                     state: next_state,
-                    path,
+                    instr: s.instr + 1,
                 })
             }
         }
@@ -145,15 +144,15 @@ fn get_cost_map(g: &Grid<char>, targets: &[Vec2]) -> HashMap<Vec2, usize> {
 
 #[derive(Debug)]
 struct State {
-    f: usize,
-    g: usize,
+    est_cost: usize,
+    cur_cost: usize,
     state: Vec<Vec2>,
-    path: Vec<Dir>,
+    instr: usize,
 }
 
 impl PartialEq for State {
     fn eq(&self, other: &Self) -> bool {
-        self.f == other.f
+        self.est_cost == other.est_cost
     }
 }
 
@@ -167,7 +166,7 @@ impl PartialOrd for State {
 
 impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.f.cmp(&self.f)
+        other.est_cost.cmp(&self.est_cost)
     }
 }
 
