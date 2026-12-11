@@ -148,18 +148,14 @@ fn part_2(input: &str) -> isize {
         }
 
         ranges.sort_by_key(|r| r.0);
-        let mut a = ranges[0];
-        for b in std::mem::take(&mut ranges) {
-            if a.0 == b.0 {
-                a.1 = a.1.max(b.1);
-            } else if a.1 + 1 >= b.0 {
-                a.1 = b.1
-            } else {
-                ranges.push(a);
-                a = b;
-            }
-        }
-        ranges.push(a);
+        ranges = ranges
+            .chunk_by(|a, b| a.0 == b.0 || a.1 + 1 >= b.0)
+            .map(|c| {
+                let l = c[0].0;
+                let r = c.last().unwrap().1;
+                (l, r)
+            })
+            .collect();
     }
 
     ranges.into_iter().map(|r| r.1 - r.0 + 1).sum()
