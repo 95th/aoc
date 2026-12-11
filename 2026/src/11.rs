@@ -6,12 +6,14 @@ fn main() {
     println!("Part 2: {}", part_2(input));
 }
 
+#[derive(Clone, Copy)]
 enum Cond {
     None,
     Less(isize),
     Greater(isize),
 }
 
+#[derive(Clone, Copy)]
 enum Instr {
     Add(isize, Cond),
     Sub(isize, Cond),
@@ -102,8 +104,65 @@ fn part_1(input: &str) -> isize {
     acc
 }
 
-fn part_2(input: &str) -> i32 {
-    0
+fn part_2(input: &str) -> isize {
+    let program = Instr::parse(input);
+    let mut ranges = vec![(2026, 2026)];
+    for instr in program.iter().rev() {
+        for p in std::mem::take(&mut ranges) {
+            let (mut n, cond) = match *instr {
+                Instr::Add(val, cond) => ((p.0 - val, p.1 - val), cond),
+                Instr::Sub(val, cond) => ((val - p.0, val - p.1), cond),
+            };
+            if n.0 > n.1 {
+                n = (n.1, n.0);
+            }
+            match cond {
+                Cond::None => ranges.push(n),
+                Cond::Greater(cond_val) => {
+                    if p.1 <= cond_val {
+                        ranges.push(p);
+                    } else if p.0 <= cond_val {
+                        ranges.push((p.0, cond_val));
+                    }
+
+                    if n.0 > cond_val {
+                        ranges.push(n);
+                    } else if n.1 > cond_val {
+                        ranges.push((cond_val + 1, n.1));
+                    }
+                }
+                Cond::Less(cond_val) => {
+                    if p.0 >= cond_val {
+                        ranges.push(p);
+                    } else if p.1 >= cond_val {
+                        ranges.push((cond_val, p.1));
+                    }
+
+                    if n.1 < cond_val {
+                        ranges.push(n);
+                    } else if n.0 < cond_val {
+                        ranges.push((n.0, cond_val - 1));
+                    }
+                }
+            }
+        }
+
+        ranges.sort_by_key(|r| r.0);
+        let mut a = ranges[0];
+        for b in std::mem::take(&mut ranges) {
+            if a.0 == b.0 {
+                a.1 = a.1.max(b.1);
+            } else if a.1 + 1 >= b.0 {
+                a.1 = b.1
+            } else {
+                ranges.push(a);
+                a = b;
+            }
+        }
+        ranges.push(a);
+    }
+
+    ranges.into_iter().map(|r| r.1 - r.0 + 1).sum()
 }
 
 #[test]
@@ -125,6 +184,17 @@ acc = acc + -359";
 
 #[test]
 fn test_part_2() {
-    let data = r"";
-    assert_eq!(part_2(data), 0);
+    let data = r"acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359";
+    assert_eq!(part_2(data), 40);
 }
