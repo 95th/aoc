@@ -10,7 +10,7 @@ pub const DOWN_LEFT: Vec2 = vec2(-1, 1);
 pub const DOWN_RIGHT: Vec2 = vec2(1, 1);
 pub const ZERO: Vec2 = vec2(0, 0);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Vec2 {
     pub x: isize,
     pub y: isize,
